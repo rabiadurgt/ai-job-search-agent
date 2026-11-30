@@ -96,3 +96,124 @@ def test_extract_profile_with_missing_full_name(extractor, mock_ollama):
             "user-123",
             "rabia@example.com",
         )
+
+
+def test_normalize_categorized_skills():
+    skills = [
+        "LLM & Generative AI: LLMs, RAG, FAISS",
+        "Programming & Data: Python, SQL, PostgreSQL",
+    ]
+
+    result = ProfileExtractor._normalize_skills(skills)
+
+    assert result == [
+        "LLMs",
+        "RAG",
+        "FAISS",
+        "Python",
+        "SQL",
+        "PostgreSQL",
+    ]
+
+
+def test_normalize_skills_removes_duplicates():
+    skills = ["Python", "SQL", "python", "Python"]
+
+    result = ProfileExtractor._normalize_skills(skills)
+
+    assert result == ["Python", "SQL"]
+
+
+def test_normalize_skills_with_dictionary():
+    skills = {
+        "Programming": ["Python", "SQL"],
+        "Machine Learning": ["XGBoost", "LightGBM"],
+    }
+
+    result = ProfileExtractor._normalize_skills(skills)
+
+    assert result == ["Python", "SQL", "XGBoost", "LightGBM"]
+
+
+def test_extract_profile_with_projects_and_certifications(
+    extractor,
+    mock_ollama,
+):
+    mock_ollama.generate_response.return_value = """
+    {
+        "full_name": "Rabia Durgut",
+        "education": [],
+        "experience": [],
+        "projects": [
+            {
+                "name": "CreditGuard-AI",
+                "description": "Credit risk and decision intelligence platform",
+                "technologies": ["Python", "LightGBM", "FastAPI"],
+                "url": "https://github.com/rabiadurgt/creditguard-ai"
+            }
+        ],
+        "certifications": [
+            {
+                "name": "Machine Learning with Python",
+                "provider": "BTK Akademi",
+                "issue_date": null,
+                "credential_url": null
+            }
+        ],
+        "publications": [
+            {
+                "title": "AI Usage During Presentations",
+                "source": "DADA Journal",
+                "publication_date": "2025",
+                "url": null
+            }
+        ],
+        "achievements": ["TÜBİTAK 2209-A Project Lead"],
+        "technical_skills": ["Python", "SQL"],
+        "languages": {"English": "B1"},
+        "is_open_to_relocation": true
+    }
+    """
+
+    profile = extractor.extract_profile(
+        cv_text="Sample CV",
+        user_id="user-123",
+        email="rabia@example.com",
+    )
+
+    assert len(profile.projects) == 1
+    assert profile.projects[0].name == "CreditGuard-AI"
+    assert "LightGBM" in profile.projects[0].technologies
+
+    assert len(profile.certifications) == 1
+    assert profile.certifications[0].provider == "BTK Akademi"
+
+    assert len(profile.publications) == 1
+    assert profile.publications[0].source == "DADA Journal"
+
+    assert profile.achievements == ["TÜBİTAK 2209-A Project Lead"]
+    assert profile.is_open_to_relocation is True
+
+
+def test_extract_profile_with_unknown_relocation(
+    extractor,
+    mock_ollama,
+):
+    mock_ollama.generate_response.return_value = """
+    {
+        "full_name": "Rabia Durgut",
+        "education": [],
+        "experience": [],
+        "technical_skills": [],
+        "languages": {},
+        "is_open_to_relocation": null
+    }
+    """
+
+    profile = extractor.extract_profile(
+        cv_text="Sample CV",
+        user_id="user-123",
+        email="rabia@example.com",
+    )
+
+    assert profile.is_open_to_relocation is None
