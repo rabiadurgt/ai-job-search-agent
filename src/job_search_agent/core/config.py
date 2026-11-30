@@ -21,6 +21,7 @@ class Settings:
     app_version: str = "0.1.0"
     environment: str = os.getenv("APP_ENV", "development")
     timezone: str = os.getenv("APP_TIMEZONE", "Europe/Istanbul")
+    database_url: str = os.getenv("DATABASE_URL", "")
 
 
 settings = Settings()
