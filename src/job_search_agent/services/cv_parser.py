@@ -39,19 +39,33 @@ def extract_text_from_pdf(file_path: Path) -> str:
         ) from exc
 
 
+
 def extract_text_from_docx(file_path: Path) -> str:
-    """Extract text from a DOCX file."""
+    """Extract text from paragraphs and tables in a DOCX file."""
 
     try:
         document = Document(file_path)
 
-        paragraphs = [
-            paragraph.text
-            for paragraph in document.paragraphs
-            if paragraph.text.strip()
-        ]
+        text_parts = []
 
-        text = "\n".join(paragraphs).strip()
+        # Extract paragraph text.
+        for paragraph in document.paragraphs:
+            if paragraph.text.strip():
+                text_parts.append(paragraph.text.strip())
+
+        # Extract text from tables.
+        for table in document.tables:
+            for row in table.rows:
+                row_text = [
+                    cell.text.strip()
+                    for cell in row.cells
+                    if cell.text.strip()
+                ]
+
+                if row_text:
+                    text_parts.append(" | ".join(row_text))
+
+        text = "\n".join(text_parts).strip()
 
         if not text:
             raise ApplicationError(
@@ -66,6 +80,7 @@ def extract_text_from_docx(file_path: Path) -> str:
         raise ApplicationError(
             f"Failed to extract text from DOCX: {exc}"
         ) from exc
+
 
 
 def extract_cv_text(file_path: str | Path) -> str:
